@@ -263,6 +263,15 @@ jobs:
           path: Monica for Android/app/build/outputs/apk/release/*.APK
           if-no-files-found: error
 
+      - name: Upload signed Release APKs
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-release-apks
+          path: Monica for Android/app/build/outputs/apk/release/*.APK
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload preview build log
         if: always()
         uses: actions/upload-artifact@v7
@@ -309,6 +318,7 @@ jobs:
 
       - name: Cleanup duplicate preview draft releases
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
@@ -327,15 +337,18 @@ jobs:
 
       - name: Cleanup previous preview release assets
         if: github.event_name != 'pull_request'
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           release_id="$(gh api repos/${{ github.repository }}/releases/tags/preview --jq '.id' 2>/dev/null || true)"
-          if [ -z "$release_id" ]; then
-            echo "No existing preview release assets to clean"
-            exit 0
-          fi
+          case "$release_id" in
+            ''|*[!0-9]*)
+              echo "No existing preview release assets to clean"
+              exit 0
+              ;;
+          esac
 
           asset_ids="$(gh api repos/${{ github.repository }}/releases/${release_id}/assets --paginate --jq '.[].id')"
           if [ -z "$asset_ids" ]; then
